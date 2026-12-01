@@ -1,0 +1,19 @@
+services:
+  web:
+    build: .
+    ports:
+      - "127.0.0.1:8087:80"
+    env_file: .env
+    volumes:
+      - app-data:/var/www/app/data
+    restart: unless-stopped
+  reminders:
+    build: .
+    user: www-data
+    env_file: .env
+    volumes:
+      - app-data:/var/www/app/data
+    command: ["sh", "-c", "while true; do php src/reminders.php; sleep 30; done"]
+    restart: unless-stopped
+volumes:
+  app-data:

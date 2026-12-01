@@ -1,0 +1,14 @@
+/.env
+/.env.*
+!/.env.example
+/app/.env
+/app/data/*
+!/app/data/.gitkeep
+/app/vendor/
+/work/
+/output/
+.DS_Store
+*.sqlite
+*.sqlite-*
+*.pem
+*.key

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Lidt ad gangen — tre trædesten</title>
+  <rect width="64" height="64" rx="18" fill="#264d40"/>
+  <path d="M14 43c0-4 3-6 7-6 5 0 8 3 8 6 0 4-3 6-7 6-5 0-8-2-8-6Z" fill="#94b59f"/>
+  <path d="M26 31c0-4 3-6 7-6 4 0 7 2 7 5 0 4-3 6-7 6-4 0-7-2-7-5Z" fill="#c3d4bd"/>
+  <path d="M38 19c0-3 3-5 6-5 4 0 6 2 6 5s-2 5-6 5c-3 0-6-2-6-5Z" fill="#f2eee0"/>
+</svg>

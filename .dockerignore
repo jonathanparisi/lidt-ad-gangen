@@ -1,0 +1,9 @@
+*
+!Dockerfile
+!app/
+!app/composer.json
+!app/composer.lock
+!app/public/
+!app/public/**
+!app/src/
+!app/src/**

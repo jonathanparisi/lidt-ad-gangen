@@ -1,0 +1,14 @@
+DirectoryIndex index.html
+Options -Indexes
+<FilesMatch "\.(sqlite|env|log)$">
+Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+<FilesMatch "^(index\.html|app\.js|sw\.js)$">
+Header always set Cache-Control "no-store, max-age=0"
+</FilesMatch>
+</IfModule>
+<IfModule mod_expires.c>
+ExpiresActive Off
+</IfModule>
