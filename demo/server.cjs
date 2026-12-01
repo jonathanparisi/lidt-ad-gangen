@@ -84,7 +84,7 @@ const budgetRows = [
   {name: 'Bolig', group: 'fixed', budget: 6800, spent: 6800, icon: 'home', color: '#587586'},
   {name: 'Internet og mobil', group: 'fixed', budget: 420, spent: 320, icon: 'wifi', color: '#886fa2'},
 ];
-const source = data => ({data, fetchedAt: stamp, error: null, stale: false});
+const source = data => ({configured: true, data, fetchedAt: stamp, error: null, stale: false});
 const integrations = {
   calendar: source({events: externalEvents, from: shift(today, -7), to: shift(today, 30),
     ignored: [], selectedCount: 4, lastSync: stamp, errors: []}),
@@ -137,7 +137,7 @@ async function handle(request, response) {
       let raw = '';
       for await (const chunk of request) raw += chunk;
       const query = String(JSON.parse(raw).query || '').trim().toLowerCase();
-      body = {products: products.filter(product => query && product.name.toLowerCase().includes(query))};
+      body = {configured: true, products: products.filter(product => query && product.name.toLowerCase().includes(query))};
     }
     response.writeHead(body ? 200 : 405, {'Content-Type': 'application/json; charset=utf-8'});
     response.end(JSON.stringify(body || {error: 'Demo med fiktive data. Ændringer gemmes ikke.'}));

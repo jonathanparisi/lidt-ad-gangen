@@ -8,29 +8,34 @@ function shopping_name(mixed $value): string {
  return trim(preg_replace('/\s+/u', ' ', $value) ?? '');
 }
 
+function shopping_stores(): array {
+ $extra = array_map('shopping_name', explode(',', getenv('SHOPPING_EXTRA_STORES') ?: ''));
+ $extra = array_filter($extra, fn(string $store) => $store !== '' && mb_strlen($store) <= 80);
+ return array_values(array_unique(array_merge(SHOPPING_STORES, $extra)));
+}
+
 function shopping_offer_date(mixed $value): ?string {
  if (!is_string($value) || $value === '') return null;
  $time = strtotime($value);
  return $time === false ? null : gmdate(DATE_ATOM, $time);
 }
 
-function shopping_product(array $product, int $now): ?array {
+function shopping_product(array $product, int $now, array $stores): ?array {
  $name = shopping_name($product['name'] ?? null);
  $store = shopping_name($product['store'] ?? null);
  $id = $product['id'] ?? null;
  $price = $product['price'] ?? null;
- $isOffer = ($product['is_on_sale'] ?? null) === true;
- $start = shopping_offer_date($product['sale_start_date'] ?? null);
- $end = shopping_offer_date($product['sale_end_date'] ?? null);
- if ((!is_int($id) && !is_string($id)) || !preg_match('/^\d{1,22}$/D', (string)$id) || $name === '' ||
-     !in_array($store, SHOPPING_STORES, true) || !is_numeric($price) || !is_finite((float)$price) || $price < 0) return null;
- if ($isOffer && (($product['is_offer_active'] ?? null) === false || ($start && strtotime($start) > $now) || ($end && strtotime($end) <= $now))) return null;
+ $isOffer = ($product['isOffer'] ?? null) === true;
+ $start = shopping_offer_date($product['validFrom'] ?? null);
+ $end = shopping_offer_date($product['validUntil'] ?? null);
+ if ((!is_int($id) && !is_string($id)) || !preg_match('/^[A-Za-z0-9._:-]{1,100}$/D', (string)$id) || $name === '' ||
+     !in_array($store, $stores, true) || !is_numeric($price) || !is_finite((float)$price) || $price < 0) return null;
+ if ($isOffer && (($start && strtotime($start) > $now) || ($end && strtotime($end) <= $now))) return null;
 
- $original = $product['original_price'] ?? null;
- $amount = $product['amount'] ?? '';
- $pack = is_numeric($amount) && (float)$amount > 0 ? trim(str_replace('.', ',', (string)$amount).' '.shopping_name($product['unit'] ?? null)) : '';
+ $original = $product['originalPrice'] ?? null;
+ $pack = shopping_name($product['pack'] ?? null);
  return [
-  'id' => $store.'-'.$id,
+  'id' => hash('sha256', $store."\0".$id),
   'name' => mb_substr($name, 0, 180),
   'store' => $store,
   'price' => (float)$price,
@@ -60,20 +65,26 @@ function shopping_product_rank(string $name, string $term): ?int {
 }
 
 function shopping_products(mixed $query, ?callable $fetch = null): array {
+ $endpoint = getenv('SHOPPING_API_URL') ?: '';
+ $configured = $endpoint !== '';
  $term = mb_strtolower(shopping_name($query), 'UTF-8');
- if (mb_strlen($term) < 2 || !preg_match('/[\p{L}\p{N}]/u', $term)) return ['products' => [], 'unavailable' => false];
+ if (!$configured || mb_strlen($term) < 2 || !preg_match('/[\p{L}\p{N}]/u', $term)) {
+  return ['configured' => $configured, 'products' => [], 'unavailable' => false];
+ }
  if (mb_strlen($term) > 100) throw new AiException('Søg med højst 100 tegn.', 400);
 
- $fetch ??= fn(string $url) => integration_http($url, ['User-Agent: Lidt shopping (cached personal use)'], null, 7);
- $result = integration_cache('shopping-products-'.hash('sha256', $term), function () use ($term, $fetch) {
-  $query = http_build_query(['page' => 1, 'limit' => 100, 'stores' => implode(',', SHOPPING_STORES), 'search' => $term, 'foodOnly' => 'true']);
-  $response = $fetch('https://www.planomo.dk/api/supermarket/products?'.$query);
-  if (($response['success'] ?? null) !== true || !is_array($response['products'] ?? null)) throw new RuntimeException('Invalid Planomo response');
+ $stores = shopping_stores();
+ $url = integration_query($endpoint, ['q' => $term, 'limit' => 100]);
+ $cacheKey = 'shopping-products-'.hash('sha256', implode(',', $stores));
+ $result = integration_feed($cacheKey, $url, getenv('SHOPPING_API_TOKEN') ?: '', function (array $response) use ($term, $stores): array {
+  if (!is_array($response['products'] ?? null) || !array_is_list($response['products'])) {
+   throw new RuntimeException('Invalid product feed');
+  }
 
   $matches = [];
   $now = time();
-  foreach ($response['products'] as $raw) {
-   if (!is_array($raw) || !($product = shopping_product($raw, $now))) continue;
+  foreach (array_slice($response['products'], 0, 100) as $raw) {
+   if (!is_array($raw) || !($product = shopping_product($raw, $now, $stores))) continue;
    $rank = shopping_product_rank($product['name'], $term);
    if ($rank === null) continue;
    $matches[$product['id']] = ['rank' => $rank, 'product' => $product];
@@ -81,11 +92,11 @@ function shopping_products(mixed $query, ?callable $fetch = null): array {
   $order = static fn(array $match) => [$match['rank'], !$match['product']['isOffer'], $match['product']['price']];
   usort($matches, fn($a, $b) => $order($a) <=> $order($b));
   return array_column($matches, 'product');
- }, 600);
+ }, 600, false, $fetch, 7);
 
  $now = time();
  $products = array_values(array_filter($result['data'] ?? [], fn($product) => !$product['validUntil'] || strtotime($product['validUntil']) > $now));
- return ['products' => $result['stale'] ? [] : $products, 'unavailable' => $result['stale']];
+ return ['configured' => true, 'products' => $result['stale'] ? [] : $products, 'unavailable' => $result['stale']];
 }
 
 function shopping_db(): PDO {
@@ -103,7 +114,7 @@ function shopping_list(): array {
   $item['checked'] = (bool)$item['checked'];
   $item['offer'] = $item['offer'] === null ? null : json_decode($item['offer'], true, 512, JSON_THROW_ON_ERROR);
  }
- return ['items' => $items, 'stores' => SHOPPING_STORES];
+ return ['items' => $items, 'stores' => shopping_stores()];
 }
 
 function shopping_insert(PDO $db, string $id, string $name, string $store, ?array $product = null): void {
@@ -117,11 +128,12 @@ function shopping_add_from_conversation(PDO $db, array $items): array {
   $pending[mb_strtolower($item['name'])][] = $item['store'];
  }
  $added = [];
+ $allowedStores = shopping_stores();
  foreach ($items as $item) {
   $name = shopping_name($item['name'] ?? null);
   if ($name === '' || mb_strlen($name) > 100) continue;
   $store = $item['store'] ?? '';
-  if (!in_array($store, SHOPPING_STORES, true)) $store = '';
+  if (!in_array($store, $allowedStores, true)) $store = '';
   $key = mb_strtolower($name);
   $stores = $pending[$key] ?? [];
   if ($stores && ($store === '' || in_array($store, $stores, true))) continue;
@@ -163,7 +175,7 @@ function shopping_change(string $method, array $input): array {
   $db->prepare('UPDATE shopping_items SET checked = ? WHERE id = ?')->execute([(int)$input['checked'], $id]);
  } else {
   $store = $input['store'] ?? null;
-  if ($store !== '' && !in_array($store, SHOPPING_STORES, true)) throw new AiException('Vælg et supermarked fra listen.', 400);
+  if ($store !== '' && !in_array($store, shopping_stores(), true)) throw new AiException('Vælg et supermarked fra listen.', 400);
   $db->prepare('UPDATE shopping_items SET offer = CASE WHEN store = ? THEN offer ELSE NULL END, store = ? WHERE id = ?')->execute([$store, $store, $id]);
  }
  return shopping_list();

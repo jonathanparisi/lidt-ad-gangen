@@ -7,29 +7,39 @@ Lidt ad gangen er en dansk webapp til at få overblik over hverdagen. Den samler
 - **Overblik og to-dos** samler dagens aftaler, kommende dage, faste rutiner og opgaver, der venter på svar.
 - **AI-coach og hukommelse** giver korte forslag til næste skridt og kan huske kontekst på tværs af samtaler. Du kan se og redigere gemte minder.
 - **Kalender og rejser** viser aftaler i en dags- eller ugevisning. Med en rutetjeneste kan du se rejseforslag og få hjælp til afgangstid.
-- **Indkøb** har én fælles liste for installationen med filtre pr. butik. Du kan tilføje varer manuelt, fra en coachesamtale eller via Planomo-søgning efter katalogvarer og tilbud.
-- **Økonomi** viser månedsbudget, forbrug pr. kategori og madhistorik fra en tilsluttet økonomikilde.
+- **Indkøb** har én fælles liste for installationen med filtre pr. butik. Du kan tilføje varer manuelt eller fra en coachesamtale. Et valgfrit vare-API giver søgning efter katalogvarer og tilbud.
+- **Økonomi** viser månedsbudget, forbrug pr. kategori og madhistorik fra dit eget økonomi-API, f.eks. en adapter til en bankforbindelse.
 - **Påmindelser og stemme** understøtter web-push og en Siri-genvej. Webappen kan tilføjes til hjemmeskærmen på en telefon.
 
 ## Skærmbilleder
 
 Skærmbillederne er taget i den rigtige brugerflade med fiktive aftaler, opgaver, varer, priser og budgettal.
 
-### Overblik
+### Desktop · lyst tema
 
-![Overblik med coach, opgaver og aftaler i de kommende dage](docs/screenshots/overblik.jpg)
+| Overblik | Kalender |
+| --- | --- |
+| ![Overblik med coach og opgaver i lyst tema](docs/screenshots/desktop-light-overblik.jpg) | ![Ugekalender i lyst tema](docs/screenshots/desktop-light-kalender.jpg) |
 
-### Kalender
+| Indkøb | Økonomi |
+| --- | --- |
+| ![Varesøgning og indkøbsliste i lyst tema](docs/screenshots/desktop-light-indkoeb.jpg) | ![Månedsbudget i lyst tema](docs/screenshots/desktop-light-oekonomi.jpg) |
 
-![Ugekalender med fiktive aftaler](docs/screenshots/kalender.jpg)
+### Mobil · lyst tema
 
-### Indkøb
+| Overblik | Kalender | Indkøb | Økonomi |
+| --- | --- | --- | --- |
+| ![Overblik på mobil](docs/screenshots/mobile-light-overblik.jpg) | ![Dagskalender på mobil](docs/screenshots/mobile-light-kalender.jpg) | ![Indkøbsliste på mobil](docs/screenshots/mobile-light-indkoeb.jpg) | ![Månedsbudget på mobil](docs/screenshots/mobile-light-oekonomi.jpg) |
 
-![Indkøbsliste med butiksfiltre og fiktive varer](docs/screenshots/indkoeb.jpg)
+### Desktop · mørkt tema
 
-### Økonomi
+| Overblik | Kalender |
+| --- | --- |
+| ![Overblik med coach og opgaver i mørkt tema](docs/screenshots/overblik.jpg) | ![Ugekalender i mørkt tema](docs/screenshots/kalender.jpg) |
 
-![Budgetoversigt med fiktive kategorier og beløb](docs/screenshots/oekonomi.jpg)
+| Indkøb | Økonomi |
+| --- | --- |
+| ![Varesøgning og indkøbsliste i mørkt tema](docs/screenshots/indkoeb.jpg) | ![Månedsbudget i mørkt tema](docs/screenshots/oekonomi.jpg) |
 
 ## Prøv demoen
 
@@ -57,7 +67,8 @@ Appen bruger PHP 8.3, SQLite og almindelig JavaScript. Docker Compose starter we
 | Tale og tekstsøgning i hukommelsen | `OPENAI_API_KEY` til tale og semantisk søgning |
 | Rejser | `GOOGLE_MAPS_API_KEY` til ruter og `REJSEPLANEN_KEY` til afgange. `TRANSIT_TIMETABLE_FILE` kan pege på en lokal JSON-køreplan i containeren |
 | Ekstern kalender | `BRIDGE_BASE_URL` til kalender-API'ets stamme, `BRIDGE_USERNAME` og `BRIDGE_PASSWORD` til Basic Auth og eventuelt `BRIDGE_ORIGIN` ved synkronisering |
-| Økonomi | `FOOD_API_URL` og `BUDGET_API_URL` til en kompatibel økonomikilde med henholdsvis `MOTIO_FOOD_TOKEN` og `MOTIO_BUDGET_TOKEN` |
+| Varesøgning | `SHOPPING_API_URL`, valgfrit `SHOPPING_API_TOKEN` og `SHOPPING_EXTRA_STORES` til ekstra butiknavne |
+| Økonomi | `BUDGET_API_URL` og eventuelt `FOOD_API_URL` til madhistorik og posteringer. Brug `BUDGET_API_TOKEN` og `FOOD_API_TOKEN` ved behov |
 | Push | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` og `VAPID_SUBJECT`. Siri-genvejen oprettes via appens indstillinger |
 
-Kalenderbroen og økonomisystemet kører som separate tjenester. Eksempelfilerne og demoen bruger syntetiske data. Se [indstillingerne](.env.example) og [integrationskoden](app/src/integrations.php) for felterne til en egen installation.
+Kalenderbroen og eksterne datakilder konfigureres separat. Se [miljøvariablerne](.env.example) og [API-formaterne for varer og økonomi](docs/integrations.md).

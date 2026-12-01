@@ -73,7 +73,6 @@ function paintShoppingProducts() {
   <span class="shopping-offer-add" aria-hidden="true">+</span>
  </button></li>`).join('');
  $('shopping-more-offers').hidden = shopping.showAll || shopping.products.length <= 6;
- $('shopping-offer-source').hidden = !products.length;
  setShoppingButtons();
 }
 
@@ -93,7 +92,9 @@ function searchShoppingProducts() {
    const result = await api('shopping-products', 'POST', {query});
    if (revision !== shopping.searchRevision) return;
    shopping.products = result.products;
-   statusLine.textContent = result.unavailable ? 'Varer kunne ikke hentes lige nu.' : (result.products.length ? 'Varer fra Planomo' : 'Ingen varer matcher søgningen.');
+   if (result.configured === false) statusLine.textContent = '';
+   else if (result.unavailable) statusLine.textContent = 'Varer kunne ikke hentes lige nu.';
+   else statusLine.textContent = result.products.length ? 'Matchende varer' : 'Ingen varer matcher søgningen.';
    paintShoppingProducts();
   } catch {
    if (revision === shopping.searchRevision) statusLine.textContent = 'Varer kunne ikke hentes lige nu.';
@@ -168,7 +169,6 @@ function openShoppingView(root) {
     <p id="shopping-search-status" role="status" class="shopping-search-status"></p>
     <ul id="shopping-offers" class="shopping-offers" aria-label="Vælg en vare"></ul>
     <button type="button" class="secondary" id="shopping-more-offers" hidden>Vis flere varer</button>
-    <p id="shopping-offer-source" class="source-note" hidden><a href="https://www.planomo.dk/dagligvarer" target="_blank" rel="noopener">Se hos Planomo ↗</a></p>
     <p id="shopping-feedback" class="shopping-sr-only" role="status"></p>
    </section>
    <section class="card shopping-card" aria-labelledby="shopping-list-heading">

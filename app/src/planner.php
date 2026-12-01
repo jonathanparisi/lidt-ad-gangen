@@ -257,7 +257,7 @@ function process_locked(string $id): array {
  foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r)foreach(json_decode($r['payload'],true)['tasks']??[] as $t)$known[]=$r['day'].' '.$t['title'];
  $schema=obj([
   'tasks'=>['type'=>'array','items'=>obj(['title'=>str(),'date'=>str(),'time'=>str(),'reminderMinutes'=>['type'=>'integer'],'waitingFor'=>str()])],
-  'shopping'=>['type'=>'array','items'=>obj(['name'=>str(),'store'=>['type'=>'string','enum'=>array_merge([''],SHOPPING_STORES)]])],
+  'shopping'=>['type'=>'array','items'=>obj(['name'=>str(),'store'=>['type'=>'string','enum'=>array_merge([''],shopping_stores())]])],
   'events'=>['type'=>'array','items'=>obj(['op'=>['type'=>'string','enum'=>['add','update','cancel']],'id'=>str(),'title'=>str(),'date'=>str(),'time'=>str(),'place'=>str(),'type'=>['type'=>'string','enum'=>EVENT_TYPES],'concerns'=>strs(),'leave'=>str(),'travelMinutes'=>['type'=>'integer'],'repeatWeekly'=>['type'=>'boolean'],'end'=>str(),'until'=>str(),'early'=>['type'=>'integer']])],
   'routes'=>['type'=>'array','items'=>obj(['place'=>str(),'from'=>str(),'access'=>['type'=>'integer'],'mode'=>['type'=>'string','enum'=>array_merge([''],ACCESS_MODES)],'lines'=>str(),'to'=>str(),'finish'=>str(),'home'=>str()])],
   'wins'=>['type'=>'array','items'=>obj(['text'=>str(),'hard'=>str()])],

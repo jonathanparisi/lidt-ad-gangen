@@ -79,7 +79,7 @@ function budgetHero(rows) {
   const spent = rows.reduce((total, row) => total + budgetCents(row.spent), 0);
   const difference = planned - spent;
   const overCount = rows.filter(row => budgetCents(row.spent) > budgetCents(row.budget)).length;
-  if (!planned) return `<section class="budget-hero"><h2>Intet udgiftsbudget denne måned</h2><p>Budgetposter vises her, når de er lagt ind i Motio Økonomi.</p></section>`;
+  if (!planned) return `<section class="budget-hero"><h2>Intet udgiftsbudget denne måned</h2></section>`;
   return `<section class="budget-hero" aria-label="Samlet udgiftsbudget">
     <div class="budget-hero-top"><div><h2>${difference < 0 ? 'Over budget i alt' : difference === 0 ? 'Budgettet er brugt' : 'Tilbage på budgetposterne'}</h2>
       <strong class="budget-big-number">${budgetAmount(Math.abs(difference) / 100)}</strong></div>
@@ -127,7 +127,7 @@ function budgetRecentFood() {
   const transactions = source?.data?.transactions || [];
   return `<section class="card budget-group budget-recent">
     <h2>Seneste madkøb</h2>
-    ${transactions.length ? `<ul>${transactions.slice(0, 6).map(foodTransactionRow).join('')}</ul>
+    ${source?.configured === false ? '<p class="budget-note">Tilslut et API med dine posteringer.</p>' : transactions.length ? `<ul>${transactions.slice(0, 6).map(foodTransactionRow).join('')}</ul>
     ${transactions.length > 6 ? `<details class="budget-expand" id="budget-more-food"><summary>Flere posteringer</summary><ul>${transactions.slice(6).map(foodTransactionRow).join('')}</ul></details>` : ''}` : `<p class="budget-note">${source?.data ? 'Ingen madposteringer registreret.' : source ? 'Madposteringerne kunne ikke hentes.' : 'Henter madposteringer…'}</p>`}
     ${source?.stale && transactions.length ? '<p class="budget-note">Viser de senest hentede madposteringer.</p>' : ''}
   </section>`;
@@ -140,12 +140,15 @@ function budgetViewHTML() {
   const expenses = rows.filter(row => row.group !== 'transfer');
   const planned = expenses.filter(row => row.budget > 0);
   const unplanned = expenses.filter(row => row.budget === null);
+  const unavailable = budgetSource?.configured === false ? '<h2>Tilslut et budget-API</h2><p>Angiv dit API i appens konfiguration for at vise budgettet.</p>'
+    : budgetSource ? '<h2>Budgettet kunne ikke hentes</h2><p>Prøv at opdatere forbindelsen til dit budget-API.</p>'
+    : '<h2>Henter månedens budget…</h2>';
   return `<div class="budget-view">
     <div class="budget-heading"><div><h1 tabindex="-1">Økonomi</h1><p>${esc(budgetMonthLabel.format(dateFrom(month + '-01')))}</p></div>
       <button type="button" class="secondary budget-refresh" data-refresh-budget>${budgetGlyph('refresh')}<span>Opdatér budget</span></button>
     </div>
-    ${data ? budgetHero(planned) : `<section class="card budget-empty" role="status"><h2>${budgetSource ? 'Budgettet kunne ikke hentes' : 'Henter månedens budget…'}</h2>${budgetSource ? '<p>Prøv at opdatere forbindelsen til Motio Økonomi.</p>' : ''}</section>`}
-    ${data ? `<p class="budget-source ${budgetSource.stale ? 'budget-source-stale' : ''}">${budgetSource.stale ? 'Viser senest hentede budget · ' : 'Motio Økonomi · Hentet '}${esc(integrationStamp(budgetSource.fetchedAt))}</p>` : ''}
+    ${data ? budgetHero(planned) : `<section class="card budget-empty" role="status">${unavailable}</section>`}
+    ${data ? `<p class="budget-source ${budgetSource.stale ? 'budget-source-stale' : ''}">${budgetSource.stale ? 'Viser senest hentede budget · ' : 'Opdateret '}${esc(integrationStamp(budgetSource.fetchedAt))}</p>` : ''}
     <div class="budget-columns">${rows.length ? `<div class="budget-groups">
       ${budgetGroup('Variable udgifter', planned.filter(row => row.group === 'variable'))}
       ${budgetGroup('Faste udgifter', planned.filter(row => row.group === 'fixed'))}

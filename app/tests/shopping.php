@@ -7,21 +7,36 @@ function check(bool $condition, string $message): void {
  echo "ok $message\n";
 }
 
-$base = ['store' => 'Føtex', 'price' => 12, 'original_price' => 17.95, 'amount' => '1', 'unit' => 'kg'];
-$results = shopping_products('  SUKKER ', static function (string $url) use ($base): array {
+putenv('SHOPPING_API_URL');
+$off = shopping_products('sukker', static fn() => throw new RuntimeException('Unexpected request'));
+check($off === ['configured' => false, 'products' => [], 'unavailable' => false], 'product search is optional');
+
+$manualId = 'bb040000-0000-0000-0000-000000000002';
+$manual = shopping_change('POST', ['id' => $manualId, 'name' => 'Ris']);
+check($manual['items'][0]['name'] === 'Ris', 'the list works without a product feed');
+shopping_change('DELETE', ['id' => $manualId]);
+
+putenv('SHOPPING_API_URL=https://products.example.test/catalog?locale=da');
+putenv('SHOPPING_API_TOKEN=synthetic-test-token');
+putenv('SHOPPING_EXTRA_STORES=Eksempelbutik, Føtex');
+$base = ['store' => 'Eksempelbutik', 'price' => 12, 'originalPrice' => 17.95, 'pack' => '1 kg'];
+$results = shopping_products('  SUKKER ', static function (string $url, array $headers) use ($base): array {
  parse_str(parse_url($url, PHP_URL_QUERY), $query);
- check($query['search'] === 'sukker' && $query['foodOnly'] === 'true' && !isset($query['offers']), 'the Planomo search includes regular groceries');
- return ['success' => true, 'products' => [
-  $base + ['id' => 1, 'name' => 'Ingefærshot m. æble og citron', 'is_on_sale' => true],
-  $base + ['id' => 2, 'name' => 'COLA NUL SUKKER', 'is_on_sale' => true],
-  $base + ['id' => 3, 'name' => 'Fanta Raspberry sukkerfri', 'is_on_sale' => true],
-  $base + ['id' => 4, 'name' => 'Tomatketchup u. tilsat sukker og salt', 'is_on_sale' => true],
-  $base + ['id' => 5, 'name' => 'Sukkerærter', 'is_on_sale' => true],
-  $base + ['id' => 6, 'name' => 'Rørsukker', 'is_on_sale' => true],
-  $base + ['id' => 7, 'name' => 'Sukker', 'is_on_sale' => false],
-  $base + ['id' => 8, 'name' => 'SUKKER', 'is_on_sale' => true, 'sale_end_date' => gmdate('c', time() - 60)],
+ if ($query !== ['locale' => 'da', 'q' => 'sukker', 'limit' => '100'] || $headers !== ['Authorization: Bearer synthetic-test-token']) {
+  throw new RuntimeException('Unexpected product feed request');
+ }
+ return ['products' => [
+  $base + ['id' => 1, 'name' => 'Ingefærshot m. æble og citron', 'isOffer' => true],
+  $base + ['id' => 2, 'name' => 'COLA NUL SUKKER', 'isOffer' => true],
+  $base + ['id' => 3, 'name' => 'Fanta Raspberry sukkerfri', 'isOffer' => true],
+  $base + ['id' => 4, 'name' => 'Tomatketchup u. tilsat sukker og salt', 'isOffer' => true],
+  $base + ['id' => 5, 'name' => 'Sukkerærter', 'isOffer' => true],
+  $base + ['id' => 'sugar:cane', 'name' => 'Rørsukker', 'isOffer' => true],
+  $base + ['id' => 'sugar:regular', 'name' => 'Sukker'],
+  $base + ['id' => 8, 'name' => 'SUKKER', 'isOffer' => true, 'validUntil' => gmdate('c', time() - 60)],
  ]];
 });
+check($results['configured'] && !$results['unavailable'], 'the configured feed receives the search and optional bearer token');
 $products = $results['products'];
 check(array_column($products, 'name') === ['Sukker', 'Rørsukker'], 'exact sugar outranks an offer on another type and unrelated rows are excluded');
 check(!$products[0]['isOffer'] && $products[0]['originalPrice'] === null && $products[1]['isOffer'], 'catalogue prices and offers are distinguished');
@@ -31,8 +46,11 @@ check(shopping_product_rank('Scoop gear terning', 'sukker') === null, 'source ma
 
 $id = 'bb040000-0000-0000-0000-000000000001';
 $added = shopping_change('POST', ['id' => $id, 'name' => 'sukker', 'productId' => $products[0]['id']]);
-check($added['items'][0]['store'] === 'Føtex' && !$added['items'][0]['offer']['isOffer'], 'a catalogue product can be added to its supermarket list');
+check($added['items'][0]['store'] === 'Eksempelbutik' && in_array('Eksempelbutik', $added['stores'], true) && !$added['items'][0]['offer']['isOffer'], 'a catalogue product can be added to its supermarket list');
 shopping_change('DELETE', ['id' => $id]);
+putenv('SHOPPING_API_TOKEN=another-synthetic-token');
+$switched = shopping_products('sukker', static fn() => ['products' => []]);
+check($switched['products'] === [], 'cached products are isolated by feed credentials');
 
 $db = shopping_db();
 $db->beginTransaction();

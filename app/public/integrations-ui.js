@@ -23,7 +23,7 @@ async function loadBudget(force=false){
  return budgetRequest;
 }
 function sourceMessage(source,label){if(!source)return `<p class="muted">${esc(label)} bliver hentet…</p>`;return `<p class="source-note ${source.error?'connection-error':''}">${source.error?esc(source.error)+' ':''}${esc(label)} · ${source.fetchedAt?'Hentet '+esc(integrationStamp(source.fetchedAt)):'Ikke hentet endnu'}</p>`}
-function financePreviewHTML(){const f=connections?.finance?.data,m=f?.months?.find(m=>m.month===today().slice(0,7));return `<button class="card" data-view="spending"><div class="card-head"><h3>Madforbrug denne måned</h3><span>Motio</span></div>${m?`<div class="mini-spending">${m.categories.map(c=>`<span>${esc(c.name)}<strong>${integrationMoney(c.spent)}</strong></span>`).join('')}</div><p class="source-note">Registrerede posteringer · seneste ${esc(f.latestBooking||'ukendt dato')}${connections.finance.stale?' · opdatering fejlede':''}</p>`:'<p class="muted">Dagligvarer og mad ude fra Motio Økonomi</p>'}</button>`}
+function financePreviewHTML(){const f=connections?.finance?.data,m=f?.months?.find(m=>m.month===today().slice(0,7));return `<button class="card" data-view="spending"><div class="card-head"><h3>Madforbrug denne måned</h3></div>${m?`<div class="mini-spending">${m.categories.map(c=>`<span>${esc(c.name)}<strong>${integrationMoney(c.spent)}</strong></span>`).join('')}</div><p class="source-note">Registrerede posteringer · seneste ${esc(f.latestBooking||'ukendt dato')}${connections.finance.stale?' · opdatering fejlede':''}</p>`:'<p class="muted">Dagligvarer og mad ude</p>'}</button>`}
 function bindViewLinks(root=document){root.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>{showView(button.dataset.view);if(button.dataset.view==='days')selectPage(0)});root.querySelectorAll('[data-calendar-id]').forEach(button=>button.onclick=()=>{const id=button.dataset.calendarId;if(id.startsWith('external-'))externalEventPanel(id);else eventPanel(id)})}
 function showView(view,fromHistory=false){
  clearInterval(calendarClockTimer);calendarClockTimer=null;
@@ -65,6 +65,7 @@ function spendingViewHTML(){
  const source=connections?.finance,data=source?.data,months=data?.months||[];
  if(!months.some(m=>m.month===foodMonth))foodMonth=months[months.length-1]?.month||'';
  const chosen=months.find(m=>m.month===foodMonth);
+ if(source?.configured===false)return '<p class="budget-note">Tilslut et posteringer-API for at vise madhistorikken.</p>';
  if(!chosen)return `<p class="budget-note">${source?'Madhistorikken kunne ikke hentes.':'Henter madhistorik…'}</p>`;
  const max=Math.max(1,...months.flatMap(m=>m.categories.map(c=>Math.max(0,c.spent))));
  const monthName=key=>budgetMonthLabel.format(dateFrom(key+'-01'));
